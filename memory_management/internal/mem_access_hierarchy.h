@@ -143,7 +143,6 @@ namespace mem {
 				std::cerr << "[ERROR]: " << strerror(errno) << "| 2mb" << std::endl;
 				return;
 			}
-			std::cin.get();
 			Node* head2mb = build_chain(mem2mb, rng);
 			double time2mb = runLoops(head2mb);
 			munmap(mem2mb, listSize_);

@@ -17,5 +17,5 @@ public:
 	~Timer();
 
 	void start();
-	float stop(std::string subParts, bool flag);
+	double stop(std::string subParts, bool flag);
 };

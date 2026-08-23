@@ -13,7 +13,7 @@ Timer::~Timer() {
 void Timer::start() {
 	subStartTime = std::chrono::high_resolution_clock::now();
 }
-float Timer::stop(std::string subParts, bool flag = false) {
+double Timer::stop(std::string subParts, bool flag = false) {
 	subEndTime = std::chrono::high_resolution_clock::now();
 	subDuration = subEndTime - subStartTime;
 	if (flag) {
