@@ -12,8 +12,12 @@ int main()
 	std::cout << "Hello boss" << std::endl;
 
 	Timer t;
-	mem::Heirarchy hr(t);
-	hr.run();
+	//mem::Heirarchy hr(t);
+	//hr.run();
+
+	mem::mmp mmp;
+	int x = mmp.alloc();
+	std::cout << "x: " << x << std::endl;
 	
 	return 0;
 }
