@@ -112,7 +112,7 @@ namespace mem {
 			return &head[0];
 		}
 
-		double runLoops(Node* head) {
+		uint64_t runLoops(Node* head, std::string str) {
 			Node* temp = head;
 			t_.start();
 			for (int i = 0; i < itr_; i++) {
@@ -121,8 +121,9 @@ namespace mem {
 			double end = t_.stop("x", false);
 			volatile void* p = temp;
 			(void)temp;
+			std::cout << "[BENCHMARK]: " << " << str << | " << end * 1e9 << "ns" << std::endl;
 
-			return end;
+			return reinterpret_cast<uintptr_t>(temp);
 		}
 
 		void Run() {
@@ -134,9 +135,9 @@ namespace mem {
 				return;
 			}
 			Node* head4kb = build_chain(mem4kb, rng);
-			double time4kb = runLoops(head4kb);
+			uint64_t final_val = runLoops(head4kb, "4kb");
 			munmap(mem4kb, listSize_);
-			std::cout << "[BENCHMARK]: " << "4KB | " << time4kb * 1e9 << "ns" << std::endl;
+			std::cout << "checksum: " << final_val << std::endl;
 
 			void* mem2mb = mmap(NULL, listSize_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB | MAP_HUGE_2MB, -1, 0);
 			if (mem2mb == MAP_FAILED) {
@@ -144,9 +145,10 @@ namespace mem {
 				return;
 			}
 			Node* head2mb = build_chain(mem2mb, rng);
-			double time2mb = runLoops(head2mb);
+			uint64_t final_val_2mb = runLoops(head2mb, "2mb");
 			munmap(mem2mb, listSize_);
-			std::cout << "[BENCHMARK]: " << "2mb | " << time2mb * 1e9 << "ns" << std::endl;
+			std::cout << "checksum: " << final_val_2mb << std::endl;
+			
 		}
 
 	private:
