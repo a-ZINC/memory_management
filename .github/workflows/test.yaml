@@ -1,0 +1,31 @@
+name: Huge Pages Benchmark
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: # Allows you to run it manually from the GitHub UI
+
+jobs:
+  run-benchmark:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Check Initial Huge Pages Status
+      run: |
+        cat /proc/meminfo | grep -i huge
+
+    - name: Allocate Huge Pages
+      run: |
+        sudo sysctl -w vm.nr_hugepages=128
+        cat /proc/meminfo | grep -i huge
+
+    - name: Compile Code
+      run: |
+        g++ -std=c++20 -O2 memory_management.cpp src/*.cpp -o mem
+
+    - name: Execute Memory Benchmark
+      run: |
+        ./mem

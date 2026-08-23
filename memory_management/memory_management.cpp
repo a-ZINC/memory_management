@@ -15,9 +15,12 @@ int main()
 	//mem::Heirarchy hr(t);
 	//hr.run();
 
-	mem::mmp mmp;
-	int x = mmp.alloc();
-	std::cout << "x: " << x << std::endl;
+	//mem::mmp mmp;
+	//int x = mmp.alloc();
+	//std::cout << "x: " << x << std::endl;
+
+	mem::TLB_REACH_ADV tlb(t);
+	tlb.Run();
 	
 	return 0;
 }

@@ -7,6 +7,14 @@
 #include<cerrno>
 #include<cstring>
 
+#ifndef MAP_HUGE_SHIFT
+#define MAP_HUGE_SHIFT 26
+#endif
+#ifndef MAP_HUGE_2MB
+#define MAP_HUGE_2MB (21 << MAP_HUGE_SHIFT)   // kernel ABI: log2(page size) << 26
+#endif
+
+
 namespace mem {
 	struct Node {
 		Node* next;
@@ -86,4 +94,65 @@ namespace mem {
 		int page_size = 4'096;
 	};
 
+	class TLB_REACH_ADV {
+	public:
+		TLB_REACH_ADV(Timer t) : t_(t) {}
+
+		Node* build_chain(void* mem, std::mt19937_64 rng) {
+			size_t entry = listSize_ / sizeof(Node);
+			Node* head = reinterpret_cast<Node*>(mem);
+			std::vector<uint64_t> order(entry);
+			for (int i = 0; i < entry; i++) {
+				order[i] = i;
+			}
+			std::shuffle(order.begin(), order.end(), rng);
+			for (size_t i = 0; i < entry; i++) {
+				head[order[i]].next = &head[order[(i + 1) % entry]];
+			}
+			return &head[0];
+		}
+
+		double runLoops(Node* head) {
+			Node* temp = head;
+			t_.start();
+			for (int i = 0; i < itr_; i++) {
+				temp = temp->next;
+			}
+			double end = t_.stop("x", false);
+			volatile void* p = temp;
+			(void)temp;
+
+			return end;
+		}
+
+		void Run() {
+			std::mt19937_64 rng(4362);
+			// 4Kb page
+			void* mem4kb = mmap(NULL, listSize_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+			if(mem4kb == MAP_FAILED) {
+				std::cerr << "[ERROR]: " << strerror(errno) << "| 4kb" << std::endl;
+				return;
+			}
+			Node* head4kb = build_chain(mem4kb, rng);
+			double time4kb = runLoops(head4kb);
+			munmap(mem4kb, listSize_);
+			std::cout << "[BENCHMARK]: " << "4KB | " << time4kb * 1e9 << "ns" << std::endl;
+
+			void* mem2mb = mmap(NULL, listSize_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB | MAP_HUGE_2MB, -1, 0);
+			if (mem2mb == MAP_FAILED) {
+				std::cerr << "[ERROR]: " << strerror(errno) << "| 2mb" << std::endl;
+				return;
+			}
+			std::cin.get();
+			Node* head2mb = build_chain(mem2mb, rng);
+			double time2mb = runLoops(head2mb);
+			munmap(mem2mb, listSize_);
+			std::cout << "[BENCHMARK]: " << "2mb | " << time2mb * 1e9 << "ns" << std::endl;
+		}
+
+	private:
+		uint64_t itr_ = 500'000'000;
+		Timer t_;
+		size_t listSize_ = 256ULL * 1024 * 1024;
+	};
 }
