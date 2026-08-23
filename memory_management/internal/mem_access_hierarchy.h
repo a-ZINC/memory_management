@@ -121,7 +121,7 @@ namespace mem {
 			double end = t_.stop("x", false);
 			volatile void* p = temp;
 			(void)temp;
-			std::cout << "[BENCHMARK]: " << " << str << | " <<  itr_ / (end * 1e9) << "ops/ns" << std::endl;
+			std::cout << "[BENCHMARK]: " << " << str << | " <<  (end * 1e9) / itr_ << "ns/hops" << std::endl;
 
 			return reinterpret_cast<uintptr_t>(temp);
 		}
