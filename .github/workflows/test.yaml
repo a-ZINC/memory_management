@@ -24,7 +24,7 @@ jobs:
 
     - name: Compile Code
       run: |
-        g++ -std=c++20 -O2 memory_management.cpp src/*.cpp -o mem
+        g++ -std=c++20 -O2 memory_management/memory_management.cpp memory_management/src/*.cpp -o mem
 
     - name: Execute Memory Benchmark
       run: |
