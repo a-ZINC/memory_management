@@ -19,8 +19,11 @@ int main()
 	//int x = mmp.alloc();
 	//std::cout << "x: " << x << std::endl;
 
-	mem::TLB_REACH_ADV tlb(t);
-	tlb.Run();
+	//mem::TLB_REACH_ADV tlb(t);
+	//tlb.Run();
+	
+	mem::MeasurePageFaultAndCOW cw(&t);
+	cw.run();
 	
 	return 0;
 }

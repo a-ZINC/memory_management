@@ -6,6 +6,9 @@
 #include<sys/mman.h>
 #include<cerrno>
 #include<cstring>
+#include <sys/resource.h>
+#include <sys/unistd.h>
+#include <sys/wait.h>
 
 #ifndef MAP_HUGE_SHIFT
 #define MAP_HUGE_SHIFT 26
@@ -155,5 +158,141 @@ namespace mem {
 		uint64_t itr_ = 500'000'000;
 		Timer t_;
 		size_t listSize_ = 256ULL * 1024 * 1024;
+	};
+
+	class MeasurePageFaultAndCOW {
+	private:
+		long getPageFault() {
+			struct rusage ru;
+			getrusage(RUSAGE_SELF, &ru);
+			return ru.ru_minflt;
+		}
+
+		void page_fault_ex() {
+			void* mem = mmap(NULL, total_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+			if (mem == MAP_FAILED) {
+				std::cerr << "[ERROR]: " << strerror(errno) << std::endl;
+				return;
+			}
+
+			uint8_t* arr = reinterpret_cast<uint8_t*>(mem);
+			for (int i = 0; i < page_; i++) {
+				long before = getPageFault();
+				t->start();
+				arr[i * page_size_] = i;
+				double after_t = t->stop("ex", false) * 1e9;
+				long after = getPageFault();
+				std::cout << "[" << i << "]: before -> " << before << ", after -> " << after << ", value: " << arr[i * page_size_] << ", time: " << after_t << "ns" << std::endl;
+			}
+
+			long before = getPageFault();
+			t->start();
+			arr[0] = 42;
+			double after_s = t->stop("ex", false) * 1e9;
+			long after = getPageFault();
+			std::cout << "[" << "no fault" << "]: before -> " << before << ", after -> " << after << ", value: " << arr[0] << ", time: " << after_s << "ns" << std::endl;
+			munmap(mem, total_);
+		}
+
+		void page_fault_read_ex() {
+			void* mem = mmap(NULL, total_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+			if (mem == MAP_FAILED) {
+				std::cerr << "[ERROR]: " << strerror(errno) << std::endl;
+				return;
+			}
+
+			uint8_t* arr = reinterpret_cast<uint8_t*>(mem);
+			for (int i = 0; i < page_; i++) {
+				long before = getPageFault();
+				t->start();
+				volatile uint8_t dump = arr[i * page_size_];
+				(void)dump;
+				double after_t = t->stop("ex", false) * 1e9;
+				long after = getPageFault();
+				std::cout << "[" << i << "]: before -> " << before << ", after -> " << after << ", value: " << arr[i * page_size_] << ", time: " << after_t << "ns" << std::endl;
+			}
+
+			long before = getPageFault();
+			t->start();
+			arr[0] = 42;
+			double after_s = t->stop("ex", false) * 1e9;
+			long after = getPageFault();
+			std::cout << "[" << "no fault" << "]: before -> " << before << ", after -> " << after << ", value: " << arr[0] << ", time: " << after_s << "ns" << std::endl;
+			munmap(mem, total_);
+		}
+
+
+		void cow_ex() {
+			void* mem = mmap(NULL, total_, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+			if (mem == MAP_FAILED) {
+				std::cerr << "[ERROR]: " << strerror(errno) << std::endl;
+				return;
+			}
+
+			uint8_t* arr = reinterpret_cast<uint8_t*>(mem);
+
+			for (int i = 0; i < page_;i++) {
+				arr[i * page_size_] = i;
+			}
+
+			pid_t l = fork();
+			if (l < 0) {
+				std::cerr << "[ERROR|FORK]: " << strerror(errno) << std::endl;
+				return;
+			}
+			
+			if (l == 0) {
+				for (int i = 0; i < page_; i++) {
+					long before_read = getPageFault();
+					t->start();
+					volatile int dump = arr[i * page_size_];
+					(void)dump;
+					double after_t = t->stop("e", false) * 1e9;
+					long after_read = getPageFault();
+					
+					t->start();
+					arr[i * page_size_] = i * 2;
+					double after_w = t->stop("ex", false) * 1e9;
+					double after_write = getPageFault();
+
+					std::cout << "[" << i << "]: before -> " << before_read << ", after read -> " << after_read << ", after write -> " << after_write << ", value: " << arr[i * page_size_] << ", read time: " << after_t << "ns, write time: " << after_w << "ns" << std::endl;
+				}
+				_exit(0);
+			}
+			else {
+				int status;
+				waitpid(l, &status, 0);
+				bool corrupted = false;
+				for (int i = 0; i < page_;i++) {
+					if (arr[i * page_size_] != i) {
+						corrupted = true;
+						std::cout << "CHNAGED: " << i << ", val: " << arr[i * page_size_] << std::endl;
+					}
+				}
+
+				if (!corrupted) {
+					std::cout << "[parent] All " <<page_ << "pages UNCHANGED.COW isolation confirmed.\n";
+				}
+			}
+			munmap(mem, total_);
+		}
+	public:
+		void run() {
+			std::cout << "------- PAGE FAULT WRITE EXAMPLE ---------" << std::endl;
+			page_fault_ex();
+			std::cout << "------- PAGE FAULT READ EXAMPLE ---------" << std::endl;
+			page_fault_ex();
+			std::cout << "------- COW ISOLATION EXAMPLE ---------" << std::endl;
+			cow_ex();
+		}
+
+	public:
+		MeasurePageFaultAndCOW(Timer* t) : t(t) {};
+
+	private:
+		int page_ = 10;
+		int page_size_ = 4096;
+		int total_ = page_ * page_size_;
+		Timer* t;
 	};
 }
